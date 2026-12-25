@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMI Print Check</title>
+<style>
+body{margin:6vh auto;padding:0 5%;max-width:980px;background:#f4f3ee;color:#163733;font:17px/1.6 system-ui}
+h1{font-size:clamp(32px,6vw,58px);letter-spacing:-.05em;margin:0}
+small{color:#166651;letter-spacing:.12em;font-weight:bold}
+section{display:flex;flex-wrap:wrap;gap:20px;margin:30px 0}
+label{display:grid;gap:6px}input,select{font:inherit;max-width:80vw;padding:10px;background:white;border:1px solid #99aea5;border-radius:8px}
+article{background:white;border-radius:14px;padding:18px;margin-bottom:10px;overflow-wrap:anywhere}
+strong{color:#975020}
+</style>
+<small>AMI STUDIO / PRINT DESK</small>
+<h1>Photo print check</h1>
+Choose photos to compare full bleed and border printing. Files stay on this device.
+<section>
+<label>Paper in inches<select id="paper"></select></label>
+<label>Target PPI<select id="ppi"><option>300</option><option>240</option><option>200</option><option>150</option></select></label>
+<label>Photos<input type="file" multiple accept="image/jpeg,image/png,image/webp" id="photos"></label>
+</section>
+<div aria-live="polite" id="results"></div>
+<script src="print.js"></script>
+<script>
+const paper=document.querySelector('#paper'), ppi=document.querySelector('#ppi'),
+photos=document.querySelector('#photos'), results=document.querySelector('#results');
+for(const size of ['2x3','4x6','6x8','8x12','10x12','12x15','12x18','16x24','18x24','20x24','24x36']){
+  paper.add(new Option(size.replace('x',' × '),size));
+}
+paper.value='12x18';
+let batch=0;
+async function update(){
+  const current=++batch;
+  results.textContent='Reading photos…';
+  const rows=[];
+  for(const file of photos.files){
+    const url=URL.createObjectURL(file), img=new Image(), row=document.createElement('article');
+    const heading=document.createElement('b');
+    heading.textContent=file.name;
+    row.append(heading);
+    try{
+      img.src=url;
+      await img.decode();
+      if(current!==batch)return;
+      const w=img.naturalWidth,h=img.naturalHeight;
+      const r=checkPrint(w,h,...paper.value.split('x').map(Number),Number(ppi.value));
+      const warning=document.createElement('strong');
+      warning.textContent=r.fillPpi<Number(ppi.value)?' · Below target for full bleed':'';
+      row.append(' · '+w+' × '+h+' px → target '+r.pixels.join(' × ')+' px',warning);
+      const details=document.createElement('div');
+      details.textContent='Fill at '+r.fillPpi.toFixed(1)+' PPI crops '+r.cropPercent.toFixed(1)+'% of area. Fit at '+r.fitPpi.toFixed(1)+' PPI keeps the whole image with '+r.margins[0].toFixed(2)+'″ on each side and '+r.margins[1].toFixed(2)+'″ above and below.';
+      row.append(details);
+    }catch{row.append(' · Cannot read image');}
+    finally{URL.revokeObjectURL(url);}
+    rows.push(row);
+  }
+  if(current===batch)results.replaceChildren(...rows);
+}
+for(const input of [ppi,paper,photos])input.onchange=update;
+</script></html>

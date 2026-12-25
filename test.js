@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const check = require('./print.js');
+const portrait=check(3600,5400,12,18,300);
+assert.equal(portrait.fillPpi,300);
+assert.equal(portrait.cropPercent,0);
+assert.deepEqual(check(5400,3600,12,18,300).pixels,[5400,3600]);
+const square=check(3600,3600,12,18,300);
+assert.deepEqual(square.margins,[0,3]);
+assert.equal(square.fillPpi,200);
+assert.ok(Math.abs(square.cropPercent-100/3)<1e-8);
+assert.throws(()=>check(0,10,12,18,300));
